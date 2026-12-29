@@ -85,3 +85,22 @@ Copy the shaded jar file into the Cassandra classpath (`lib/` directory).
 
 ### Step 3: Configure Cassandra
 Update `cassandra.yaml` to use the custom authenticator and authorizer classes.
+
+## 9. Containerization & Multi-Platform Build (Podman)
+
+This repository includes support for containerizing Apache Cassandra with the REST auth plugin using Podman across multiple architectures (`linux/amd64`, `linux/arm64`).
+
+### Build Multi-Platform Image
+```bash
+make build
+```
+
+### Build Local Image
+```bash
+make build-local
+```
+
+### Run with Podman Compose
+```bash
+make run
+```

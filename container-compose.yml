@@ -1,0 +1,15 @@
+version: '3.8'
+
+services:
+  cassandra:
+    build:
+      context: .
+      dockerfile: Containerfile
+    container_name: cassandra-rest-auth
+    ports:
+      - "9042:9042"
+    environment:
+      - CASSANDRA_AUTHENTICATOR=com.example.cassandra.auth.RestAuthenticator
+      - CASSANDRA_AUTHORIZER=com.example.cassandra.auth.RestAuthorizer
+      - REST_AUTH_URL=http://host.containers.internal:8091/api/v1/auth
+    restart: unless-stopped
