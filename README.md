@@ -52,8 +52,6 @@ Configure the plugin in `/etc/cassandra/rest-auth.properties`:
 ```properties
 rest.api.url=https://mock-idp:9091/api/firstfactor
 rest.api.timeout.ms=5000
-rest.auth.superuser=cassandra
-rest.auth.superpass=cassandra
 rest.ssl.truststore.path=/etc/cassandra/certs/truststore.jks
 rest.ssl.truststore.password=secret
 ```

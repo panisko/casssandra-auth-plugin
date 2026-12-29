@@ -2,15 +2,16 @@ package com.example.cassandra.auth;
 
 import org.apache.cassandra.auth.AuthenticatedUser;
 import org.apache.cassandra.auth.IAuthenticator;
+import org.apache.cassandra.auth.DataResource;
 import org.apache.cassandra.exceptions.AuthenticationException;
 import org.apache.cassandra.exceptions.ConfigurationException;
-import org.apache.cassandra.config.DataResource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.net.InetSocketAddress;
+import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.Map;
 import java.util.Set;
 
 public class RestAuthenticator implements IAuthenticator {
@@ -38,12 +39,26 @@ public class RestAuthenticator implements IAuthenticator {
     }
 
     @Override
-    public SaslNegotiator newNegotiator(InetSocketAddress clientAddress) {
+    public AuthenticatedUser legacyAuthenticate(Map<String, String> credentials) throws AuthenticationException {
+        String username = credentials != null ? credentials.get("USERNAME") : null;
+        String password = credentials != null ? credentials.get("PASSWORD") : null;
+        if (username == null || password == null) {
+            throw new AuthenticationException("Missing username or password in legacy authentication");
+        }
+        if (!authClient.authenticate(username, password)) {
+            throw new AuthenticationException("Authentication failed: invalid credentials");
+        }
+        return new AuthenticatedUser(username);
+    }
+
+    @Override
+    public SaslNegotiator newSaslNegotiator(InetAddress clientAddress) {
         return new PlainSaslNegotiator();
     }
 
     private class PlainSaslNegotiator implements SaslNegotiator {
         private String username;
+        private String password;
         private boolean complete = false;
 
         @Override
@@ -55,10 +70,10 @@ public class RestAuthenticator implements IAuthenticator {
             String[] parts = responseStr.split("\0");
             if (parts.length >= 3) {
                 username = parts[1];
-                String password = parts[2];
+                password = parts[2];
             } else if (parts.length == 2) {
                 username = parts[0];
-                String password = parts[1];
+                password = parts[1];
             } else {
                 throw new AuthenticationException("Invalid SASL PLAIN credentials format");
             }

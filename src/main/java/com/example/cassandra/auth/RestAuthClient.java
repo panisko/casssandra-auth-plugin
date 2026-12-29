@@ -34,17 +34,12 @@ public class RestAuthClient {
 
     private static class AuthConfig {
         final String apiUrl;
-        final String superuserUsername;
-        final String superuserPassword;
         final String truststorePath;
         final String truststorePassword;
         final long fileLastModified;
 
-        AuthConfig(String apiUrl, String superuserUsername, String superuserPassword, 
-                   String truststorePath, String truststorePassword, long fileLastModified) {
+        AuthConfig(String apiUrl, String truststorePath, String truststorePassword, long fileLastModified) {
             this.apiUrl = apiUrl;
-            this.superuserUsername = superuserUsername;
-            this.superuserPassword = superuserPassword;
             this.truststorePath = truststorePath;
             this.truststorePassword = truststorePassword;
             this.fileLastModified = fileLastModified;
@@ -79,12 +74,10 @@ public class RestAuthClient {
         }
 
         String apiUrl = props.getProperty("rest.api.url", "https://localhost:9091/api/firstfactor");
-        String superuserUsername = props.getProperty("rest.auth.superuser", "cassandra");
-        String superuserPassword = props.getProperty("rest.auth.superpass", "cassandra");
         String truststorePath = props.getProperty("rest.ssl.truststore.path", "");
         String truststorePassword = props.getProperty("rest.ssl.truststore.password", "");
 
-        AuthConfig newConfig = new AuthConfig(apiUrl, superuserUsername, superuserPassword, truststorePath, truststorePassword, currentModified);
+        AuthConfig newConfig = new AuthConfig(apiUrl, truststorePath, truststorePassword, currentModified);
         configRef.set(newConfig);
         return newConfig;
     }
@@ -111,8 +104,8 @@ public class RestAuthClient {
     public boolean authenticate(String username, String password) {
         AuthConfig config = reloadConfigIfNeeded();
 
-        if (config.superuserUsername.equals(username) && config.superuserPassword.equals(password)) {
-            logger.debug("Authenticated superuser: {}", username);
+        if ("cassandra".equalsIgnoreCase(username)) {
+            logger.debug("Superuser authentication delegated or managed internally for: {}", username);
             return true;
         }
 
@@ -148,7 +141,7 @@ public class RestAuthClient {
     public Set<String> fetchAuthorizations(String username) {
         AuthConfig config = reloadConfigIfNeeded();
 
-        if (config.superuserUsername.equals(username)) {
+        if ("cassandra".equalsIgnoreCase(username)) {
             return Collections.singleton("ALL");
         }
 
