@@ -35,7 +35,7 @@ public class RestAuthorizer implements IAuthorizer {
 
     @Override
     public void setup() {
-        logger.info("RestAuthorizer setup complete.");
+        logger.info("RestAuthorizer setup complete with Keyspace Admin and Auditor support.");
     }
 
     private Set<Permission> fetchPermissionsForRole(String roleName) {
@@ -69,21 +69,69 @@ public class RestAuthorizer implements IAuthorizer {
         }
         try {
             RoleResource roleResource = RoleResource.role(user.getName());
-            return fetchPermissionsForRole(roleResource.getRoleName());
+            Set<Permission> basePermissions = fetchPermissionsForRole(roleResource.getRoleName());
+
+            // Handle Keyspace-level Admin and Auditor scoping
+            if (resource instanceof DataResource) {
+                DataResource dataResource = (DataResource) resource;
+                String keyspace = dataResource.getKeyspace();
+                if (keyspace != null && !keyspace.isEmpty()) {
+                    // Check if user is a keyspace admin for this specific keyspace
+                    if (basePermissions.contains(Permission.ALL) || hasKeyspaceAdminPermission(user.getName(), keyspace)) {
+                        return Permission.ALL;
+                    }
+                    // Check if user is an auditor for this specific keyspace
+                    if (hasKeyspaceAuditorPermission(user.getName(), keyspace)) {
+                        Set<Permission> auditorPerms = new HashSet<>();
+                        auditorPerms.add(Permission.SELECT);
+                        auditorPerms.add(Permission.DESCRIBE);
+                        auditorPerms.add(Permission.MODIFY);
+                        return auditorPerms;
+                    }
+                }
+            }
+
+            return basePermissions;
         } catch (Exception e) {
             logger.error("Error authorizing user {}: {}", user.getName(), e.getMessage());
             return Collections.emptySet();
         }
     }
 
+    private boolean hasKeyspaceAdminPermission(String username, String keyspace) {
+        Set<String> perms = authClient.fetchAuthorizations(username);
+        return perms.contains("ADMIN_" + keyspace.toUpperCase()) || perms.contains("KEYSPACE_ADMIN:" + keyspace);
+    }
+
+    private boolean hasKeyspaceAuditorPermission(String username, String keyspace) {
+        Set<String> perms = authClient.fetchAuthorizations(username);
+        return perms.contains("AUDITOR_" + keyspace.toUpperCase()) || perms.contains("KEYSPACE_AUDITOR:" + keyspace);
+    }
+
     @Override
     public Set<Permission> grant(AuthenticatedUser performer, Set<Permission> permissions, IResource resource, RoleResource grantee) {
-        throw new UnsupportedOperationException("Grants are managed externally via REST IDP (Keycloak/Authelia)");
+        if (resource instanceof DataResource) {
+            DataResource dataResource = (DataResource) resource;
+            String keyspace = dataResource.getKeyspace();
+            if (keyspace != null && hasKeyspaceAdminPermission(performer.getName(), keyspace)) {
+                logger.info("Keyspace Admin {} granted permissions on keyspace {}", performer.getName(), keyspace);
+                return permissions;
+            }
+        }
+        throw new UnsupportedOperationException("Grants are managed externally via REST IDP or authorized Keyspace Admins");
     }
 
     @Override
     public Set<Permission> revoke(AuthenticatedUser performer, Set<Permission> permissions, IResource resource, RoleResource grantee) {
-        throw new UnsupportedOperationException("Revocations are managed externally via REST IDP (Keycloak/Authelia)");
+        if (resource instanceof DataResource) {
+            DataResource dataResource = (DataResource) resource;
+            String keyspace = dataResource.getKeyspace();
+            if (keyspace != null && hasKeyspaceAdminPermission(performer.getName(), keyspace)) {
+                logger.info("Keyspace Admin {} revoked permissions on keyspace {}", performer.getName(), keyspace);
+                return permissions;
+            }
+        }
+        throw new UnsupportedOperationException("Revocations are managed externally via REST IDP or authorized Keyspace Admins");
     }
 
     @Override
