@@ -8,6 +8,13 @@ class RestAuthorizerTest {
     @Test
     void testAuthorizerInstantiation() {
         RestAuthorizer authorizer = new RestAuthorizer();
+        authorizer.setup();
         assertNotNull(authorizer);
+    }
+
+    @Test
+    void testProtectedResources() {
+        RestAuthorizer authorizer = new RestAuthorizer();
+        assertTrue(authorizer.protectedResources().isEmpty());
     }
 }

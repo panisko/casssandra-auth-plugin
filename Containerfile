@@ -1,11 +1,11 @@
-# Stage 1: Build shaded jar
+# Stage 1: Build shaded jar and run unit tests
 FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-17 AS builder
 WORKDIR /build
 
 COPY pom.xml .
 COPY src ./src
 
-RUN mvn clean package -DskipTests
+RUN mvn clean test package
 
 # Stage 2: Cassandra runtime with plugin
 FROM cassandra:5.0.9
